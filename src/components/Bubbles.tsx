@@ -13,7 +13,9 @@ interface Bubble {
 function generateBubbles(count: number): Bubble[] {
   return Array.from({ length: count }).map((_, i) => ({
     id: i,
-    left: Math.random() * 100,
+    // Clamped to 92% (not 100%) so a bubble's own width never pokes past
+    // its container's right edge before the drift animation even starts.
+    left: Math.random() * 92,
     size: 8 + Math.random() * 22,
     duration: 10 + Math.random() * 10,
     delay: Math.random() * 10,

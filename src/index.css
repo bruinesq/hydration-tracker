@@ -20,3 +20,19 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
+
+/* Safety net against a few stray pixels of horizontal overflow on narrow
+   phone screens (reported: a very slight left/right scroll on iPhone).
+   Nothing in this app is meant to scroll sideways, so clipping it here is
+   safe regardless of which element was the sub-pixel culprit. */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+  overscroll-behavior-x: none;
+}
+
+#root {
+  overflow-x: hidden;
+  max-width: 100vw;
+}

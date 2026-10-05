@@ -50,7 +50,7 @@ export default function HistoryPage() {
       <h1 className="mb-6 text-2xl font-bold text-sky-600 dark:text-sky-300">History</h1>
 
       {loaded && (
-        <div className="mb-8 rounded-2xl bg-white/80 p-4 shadow-sm dark:bg-slate-800/80">
+        <div className="mb-8 overflow-hidden rounded-2xl bg-white/80 p-4 shadow-sm dark:bg-slate-800/80">
           <HistoryChart data={days} goal={goal} />
         </div>
       )}
