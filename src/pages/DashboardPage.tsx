@@ -1,10 +1,8 @@
 import { Link, useParams } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import WaterGlass from "@/components/WaterGlass";
+import WaterMeter from "@/components/WaterMeter";
 import Bubbles from "@/components/Bubbles";
 import Celebration from "@/components/Celebration";
-import QuickAddButton from "@/components/QuickAddButton";
-import FoodPicker from "@/components/FoodPicker";
 import ManualEntryForm from "@/components/ManualEntryForm";
 import GoalStepper from "@/components/GoalStepper";
 import ReminderPopup from "@/components/ReminderPopup";
@@ -16,13 +14,11 @@ import {
   createMedication,
   deleteLog,
   deleteMedication,
-  getDrinkTypes,
-  getFoodItems,
   getLogsForDay,
   getMedications,
   getProfiles,
 } from "@/lib/db";
-import type { DrinkType, FoodItem, LogEntry, Medication, UserProfile } from "@/lib/types";
+import type { LogEntry, Medication, UserProfile } from "@/lib/types";
 import { effectiveGoal } from "@/lib/types";
 import { localDateKey, localDayStartMs } from "@/lib/date";
 
@@ -37,8 +33,6 @@ export default function DashboardPage() {
 
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [drinkTypes, setDrinkTypes] = useState<DrinkType[]>([]);
-  const [foods, setFoods] = useState<FoodItem[]>([]);
   const [medications, setMedications] = useState<Medication[]>([]);
   const [editingMeds, setEditingMeds] = useState(false);
   const [todayLogs, setTodayLogs] = useState<LogEntry[]>([]);
@@ -54,17 +48,13 @@ export default function DashboardPage() {
   const loadAll = useCallback(async () => {
     loadedDateKey.current = localDateKey(new Date());
     const dayStartMs = localDayStartMs();
-    const [profilesRes, drinksRes, foodsRes, medsRes, logsRes] = await Promise.all([
+    const [profilesRes, medsRes, logsRes] = await Promise.all([
       getProfiles(),
-      getDrinkTypes(),
-      getFoodItems(),
       getMedications(userId),
       getLogsForDay(userId, dayStartMs),
     ]);
     setProfiles(profilesRes);
     setUser(profilesRes.find((p) => p.id === userId) ?? null);
-    setDrinkTypes(drinksRes);
-    setFoods(foodsRes);
     setMedications(medsRes);
     setTodayLogs(logsRes);
   }, [userId]);
@@ -155,7 +145,7 @@ export default function DashboardPage() {
   }, [totalOz, goal]);
 
   async function addLog(
-    entryType: "drink" | "food" | "medication",
+    entryType: "drink" | "medication",
     referenceId: number | null,
     label: string,
     ozAmount: number
@@ -193,7 +183,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 overflow-hidden px-4 py-8">
+    <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 overflow-hidden px-4 py-8 md:px-8">
       <Bubbles count={8} />
       <Celebration show={showCelebration} />
       <ReminderPopup show={showReminder} onDismiss={() => setShowReminder(false)} />
@@ -224,138 +214,126 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="z-10 flex flex-col items-center gap-3">
-        <WaterGlass percent={percent} ozSoFar={totalOz} goalOz={goal} />
-        <GoalStepper
-          userId={userId}
-          computedGoalOz={user.computedGoalOz}
-          currentGoalOz={goal}
-          isOverridden={user.goalOverrideOz != null}
-          onChange={(newGoal, isOverridden) =>
-            setUser((prev) => (prev ? { ...prev, goalOverrideOz: isOverridden ? newGoal : null } : prev))
-          }
-        />
-        {notifPermission === "default" && (
-          <button
-            type="button"
-            onClick={requestNotifications}
-            className="text-[11px] text-slate-400 underline-offset-2 hover:underline"
-          >
-            🔔 Enable hydration reminder notifications
-          </button>
-        )}
+      {/* Top row: thin progress meter beside the logging form. */}
+      <div className="z-10 flex items-stretch gap-4">
+        <WaterMeter percent={percent} />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <ManualEntryForm onAdd={(label, ozAmount) => addLog("drink", null, label, ozAmount)} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              <span className="text-lg font-bold text-sky-700 dark:text-sky-300">
+                {Math.round(totalOz * 10) / 10} fl oz
+              </span>{" "}
+              of {goal} fl oz goal
+            </p>
+            <GoalStepper
+              userId={userId}
+              computedGoalOz={user.computedGoalOz}
+              currentGoalOz={goal}
+              isOverridden={user.goalOverrideOz != null}
+              onChange={(newGoal, isOverridden) =>
+                setUser((prev) => (prev ? { ...prev, goalOverrideOz: isOverridden ? newGoal : null } : prev))
+              }
+            />
+            {notifPermission === "default" && (
+              <button
+                type="button"
+                onClick={requestNotifications}
+                className="text-[11px] text-slate-400 underline-offset-2 hover:underline"
+              >
+                🔔 Enable hydration reminder notifications
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      <section className="z-10">
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400">Quick Add</h2>
-          <button
-            type="button"
-            onClick={() => setEditingMeds((v) => !v)}
-            aria-label="Edit medications"
-            title="Edit medications"
-            className="text-slate-400 transition hover:text-violet-500"
-          >
-            ✏️
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          {drinkTypes.map((d) => (
-            <QuickAddButton
-              key={d.id}
-              icon={d.icon}
-              label={d.name}
-              sublabel={`${d.defaultOz} fl oz`}
-              onClick={() => addLog("drink", d.id, d.name, d.defaultOz)}
-            />
-          ))}
-        </div>
-
-        {editingMeds ? (
-          <div className="mt-4">
-            <MedicationEditor
-              medications={medications}
-              onAdd={addMedication}
-              onRemove={removeMedication}
-              onClose={() => setEditingMeds(false)}
-            />
-          </div>
-        ) : (
-          medications.length > 0 && (
-            <>
-              <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Medications
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {medications.map((m) => {
-                  const takenLog = todayLogs.find(
-                    (l) => l.entryType === "medication" && l.referenceId === m.id
-                  );
-                  return (
-                    <MedicationButton
-                      key={m.id}
-                      name={m.name}
-                      takenAt={takenLog?.loggedAt ?? null}
-                      onToggle={() =>
-                        takenLog ? removeLog(takenLog.id) : addLog("medication", m.id, m.name, 0)
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </>
-          )
-        )}
-      </section>
-
-      <section className="z-10">
-        <ManualEntryForm onAdd={(label, ozAmount) => addLog("drink", null, label, ozAmount)} />
-      </section>
-
-      <section className="z-10">
-        <FoodPicker
-          foods={foods}
-          onAdd={(food, servings) =>
-            addLog("food", food.id, `${food.name} (${servings}x ${food.servingLabel})`, food.ozPerServing * servings)
-          }
-        />
-      </section>
-
-      <section className="z-10">
-        <h2 className="mb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">Logged today</h2>
-        {fluidLogs.length === 0 && <p className="text-sm text-slate-400">Nothing logged yet today.</p>}
-        <ul className="flex flex-col gap-2">
-          {fluidLogs.map((l) => (
-            <li
-              key={l.id}
-              className="flex items-center justify-between rounded-xl bg-white/80 px-4 py-2 text-sm shadow-sm dark:bg-slate-800/80"
+      {/* Phone: stacked. Tablet/desktop: medications and today's list side by side. */}
+      <div className="z-10 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-x-10">
+        <section className="min-w-0">
+          <div className="mb-2 flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400">Medications</h2>
+            <button
+              type="button"
+              onClick={() => setEditingMeds((v) => !v)}
+              aria-label="Edit medications"
+              title="Edit medications"
+              className="text-slate-400 transition hover:text-violet-500"
             >
-              <span className="flex flex-col">
-                <span>{l.label}</span>
-                <span className="text-xs text-slate-400">
-                  {new Date(l.loggedAt).toLocaleTimeString(undefined, {
-                    hour: "numeric",
-                    minute: "2-digit",
+              ✏️
+            </button>
+          </div>
+          {editingMeds ? (
+            <div>
+              <MedicationEditor
+                medications={medications}
+                onAdd={addMedication}
+                onRemove={removeMedication}
+                onClose={() => setEditingMeds(false)}
+              />
+            </div>
+          ) : (
+            medications.length === 0 ? (
+              <p className="text-sm text-slate-400">No medications yet - tap ✏️ to add one.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-3">
+                  {medications.map((m) => {
+                    const takenLog = todayLogs.find(
+                      (l) => l.entryType === "medication" && l.referenceId === m.id
+                    );
+                    return (
+                      <MedicationButton
+                        key={m.id}
+                        name={m.name}
+                        takenAt={takenLog?.loggedAt ?? null}
+                        onToggle={() =>
+                          takenLog ? removeLog(takenLog.id) : addLog("medication", m.id, m.name, 0)
+                        }
+                      />
+                    );
                   })}
+                </div>
+              </>
+            )
+          )}
+        </section>
+
+        <section className="min-w-0">
+          <h2 className="mb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">Logged today</h2>
+          {fluidLogs.length === 0 && <p className="text-sm text-slate-400">Nothing logged yet today.</p>}
+          <ul className="flex flex-col gap-2">
+            {fluidLogs.map((l) => (
+              <li
+                key={l.id}
+                className="flex items-center justify-between rounded-xl bg-white/80 px-4 py-2 text-sm shadow-sm dark:bg-slate-800/80"
+              >
+                <span className="flex flex-col">
+                  <span>{l.label}</span>
+                  <span className="text-xs text-slate-400">
+                    {new Date(l.loggedAt).toLocaleTimeString(undefined, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
                 </span>
-              </span>
-              <span className="flex items-center gap-3">
-                <span className="font-semibold text-sky-600 dark:text-sky-300">
-                  {Math.round(l.ozAmount * 10) / 10} fl oz
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-sky-600 dark:text-sky-300">
+                    {Math.round(l.ozAmount * 10) / 10} fl oz
+                  </span>
+                  <button
+                    onClick={() => removeLog(l.id)}
+                    className="text-xs text-slate-400 hover:text-rose-500"
+                    aria-label="Remove entry"
+                  >
+                    ✕
+                  </button>
                 </span>
-                <button
-                  onClick={() => removeLog(l.id)}
-                  className="text-xs text-slate-400 hover:text-rose-500"
-                  aria-label="Remove entry"
-                >
-                  ✕
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       {profiles.length > 1 && (
         <section className="z-10 mt-2 flex items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
